@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Recommendation System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: url('https://wallpaperaccess.com/full/4333816.jpg') no-repeat center center fixed;
+            background-size: cover;
+            margin: 0;
+            color: white;
+        }
+        .container {
+            max-width: 1000px; /* Increase the max-width for a larger black box */
+            margin: 20px auto;
+            padding: 40px; /* Increase the padding for more space inside */
+            background: rgba(0, 0, 0, 0.6); /* Updated background color */
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            font-size: 32px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        form {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        #mood {
+            width: 300px;
+            padding: 10px;
+            font-size: 18px;
+            border: none;
+            border-radius: 5px;
+            color: #333;
+        }
+        .home-btn {
+            padding: 10px;
+            background-color: transparent;
+            border: none;
+            cursor: pointer;
+            font-size: 20px;
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+        }
+        .home-btn:hover {
+            color: #45a049;
+        }
+        button {
+            padding: 12px;
+            margin-top: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .recommendations-container {
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            text-align: left;
+            color: #333;
+            overflow-x: auto; /* Allow horizontal scrolling if needed */
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            color: #333;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        tr:hover {
+            background-color: #f2f2f2;
+        }
+        td:first-child {
+            width: 5%;
+            font-weight: bold;
+        }
+        td {
+            font-size: 14px;
+        }
+        .pagination {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .pagination button {
+            padding: 10px 20px;
+            margin: 5px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .pagination button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Music Recommendation System</h1>
+
+        <button class="home-btn" onclick="goHome()">&#127968; Home</button> <!-- Adjusted home button with home icon -->
+
+        <form id="recommendForm">
+            <select id="mood" name="mood">
+                <option value="" disabled selected>Select Mood</option>
+                <option value="happy">Happy</option>
+                <option value="sad">Sad</option>
+                <option value="energetic">Energetic</option>
+                <option value="calm">Peaceful</option>
+                <option value="depressed">Depressed</option>
+                <option value="romantic">Romantic</option>
+                <option value="motivated">Motivated</option>
+                <option value="party">Party</option>
+            </select>
+            <button type="submit">Get Recommendations</button>
+        </form>
+
+        <div class="recommendations-container" id="recommendations" style="display: none;">
+            <h2>Music Recommendations:</h2>
+            <table id="recommendationsTable">
+                <thead>
+                    <tr>
+                        <th>Sno</th>
+                        <th>Song Name</th>
+                        <th>Artist</th>
+                        <th>Album</th>
+                        <th>Duration</th>
+                        <th>Release Date</th>
+                        <th>Play</th>
+                    </tr>
+                </thead>
+                <tbody id="recommendationsBody">
+                </tbody>
+            </table>
+            <div class="pagination" id="pagination" style="display: none;">
+                <button id="prevPage" onclick="prevPage()" disabled>Previous</button>
+                <button id="nextPage" onclick="nextPage()" disabled>Next</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        const songsPerPage = 10;
+        let totalPages = 1;
+        let recommendationsData = [];
+
+        document.getElementById('recommendForm').addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            let mood = document.getElementById('mood').value;
+
+            fetchRecommendations(mood);
+        });
+
+        function fetchRecommendations(mood) {
+            fetch(`/recommend?mood=${encodeURIComponent(mood)}`)
+                .then(response => {
+                    if (!response.ok) {
+                        if (response.status === 429) { // Too many requests error
+                            throw new Error('Too many requests error');
+                        } else {
+                            throw new Error('Network response was not ok');
+                        }
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    retryAttempts = 0; // Reset retry attempts on successful response
+                    recommendationsData = data;
+                    shuffleArray(recommendationsData); // Shuffle recommendations
+                    currentPage = 1;
+                    totalPages = Math.ceil(recommendationsData.length / songsPerPage);
+                    displayPage(currentPage);
+
+                    document.getElementById('recommendations').style.display = 'block';
+                    document.getElementById('pagination').style.display = 'block';
+                })
+                .catch(error => {
+                    console.error('Error fetching recommendations:', error);
+                    alert('An error occurred while fetching recommendations. Please try again later.');
+                });
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function displayPage(page) {
+            let start = (page - 1) * songsPerPage;
+            let end = start + songsPerPage;
+            let paginatedSongs = recommendationsData.slice(start, end);
+
+            let recommendationsBody = document.getElementById('recommendationsBody');
+            recommendationsBody.innerHTML = '';
+
+            paginatedSongs.forEach((song, index) => {
+                let songId = song.id;
+                let embedUrl = `https://open.spotify.com/embed/track/${songId}`;
+                let duration = new Date(song.duration).toISOString().substr(14, 5); // Convert milliseconds to mm:ss format
+                let row = `<tr><td>${start + index + 1}</td><td>${song.name}</td><td>${song.artist}</td><td>${song.album}</td><td>${duration}</td><td>${song.release_date}</td><td><iframe src="${embedUrl}" width="300" height="80" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe></td></tr>`;
+                recommendationsBody.innerHTML += row;
+            });
+
+            updatePaginationButtons(page);
+        }
+
+        function updatePaginationButtons(page) {
+            let prevButton = document.getElementById('prevPage');
+            let nextButton = document.getElementById('nextPage');
+
+            prevButton.disabled = page === 1;
+            nextButton.disabled = page === totalPages;
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages) {
+                currentPage++;
+                displayPage(currentPage);
+            }
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                displayPage(currentPage);
+            }
+        }
+
+        function goHome() {
+            recommendationsData = []; // Clear recommendations
+            currentPage = 1; // Reset current page to 1
+            displayPage(currentPage); // Display empty page (no songs)
+            document.getElementById('recommendations').style.display = 'none'; // Hide recommendations container
+            document.getElementById('pagination').style.display = 'none'; // Hide pagination
+        }
+    </script>
+</body>
+</html>
